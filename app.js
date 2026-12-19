@@ -1,6 +1,6 @@
 // AlexGym · Etapa 1. Todo se guarda en el celular (localStorage), nada sale de él
 // salvo lo que tú decidas compartir.
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 const KEY = 'alexgym.v1';
 const PREF = 'alexgym.prefs';
 const db = load();
@@ -284,7 +284,8 @@ function cardHtml(s, i) {
     }
     h += '</div>';
   });
-  h += `</div><button class="add-set" data-addset="${i}">+ serie extra</button></div>`;
+  h += `</div><div class="set-actions"><button class="add-set" data-addset="${i}">+ serie extra</button>` +
+    (it.sets.length > 1 ? `<button class="add-set" data-delset="${i}">− quitar última serie</button>` : '') + `</div></div>`;
   return h;
 }
 
@@ -423,6 +424,13 @@ $view.addEventListener('click', e => {
     const it = s.items[+t.dataset.addset]; const prev = it.sets[it.sets.length - 1];
     it.sets.push({ w: prev ? prev.w : '', r: '', st: null, rpe: null, rir: null });
     save(); return refreshCard(s, +t.dataset.addset);
+  }
+  if (t.dataset.delset && s) {
+    const it = s.items[+t.dataset.delset]; const last = it.sets[it.sets.length - 1];
+    if (it.sets.length < 2) return;
+    const hasData = last.st || last.r !== '' || last.rpe != null;
+    if (hasData && !confirm(`¿Quitar la serie ${it.sets.length} de ${it.name}? Se borra lo que capturaste en ella.`)) return;
+    it.sets.pop(); save(); return refreshCard(s, +t.dataset.delset);
   }
   if (t.dataset.img && s) { const it = s.items[+t.dataset.img]; return it.img ? openLightbox(it) : null; }
   if (t.hasAttribute('data-finish') && s) {

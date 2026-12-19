@@ -124,3 +124,4 @@ select.inp { appearance: none; }
 .ed-checks input { accent-color: var(--accent); width: 18px; height: 18px; vertical-align: -3px; }
 .chip small { opacity: .7; font-size: 11px; }
 details summary { cursor: pointer; font-size: 14px; }
+.set-actions { display: flex; justify-content: space-between; gap: 10px; }

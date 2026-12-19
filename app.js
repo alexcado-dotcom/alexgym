@@ -1,6 +1,6 @@
 // AlexGym · Etapa 1. Todo se guarda en el celular (localStorage), nada sale de él
 // salvo lo que tú decidas compartir.
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 const KEY = 'alexgym.v1';
 const PREF = 'alexgym.prefs';
 const db = load();
@@ -142,7 +142,10 @@ function setHeader(title, back, startTime) {
 function render() {
   const [, r, id] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
+  if (r === 'a') return renderFreeForm(id && isFree(byId(id)) ? byId(id) : null);
+  if (r === 's' && byId(id) && isFree(byId(id))) return renderFreeForm(byId(id));
   if (r === 's' && byId(id)) return renderSession(byId(id));
+  if (r === 'r' && byId(id) && isFree(byId(id))) return renderFreeSummary(byId(id));
   if (r === 'r' && byId(id)) return renderSummary(byId(id));
   if (r === 'h') return renderHistory();
   if (r === 'e') return renderEditor();
@@ -177,7 +180,8 @@ function renderHome() {
       <button class="btn primary" data-go="#/s/${cur.id}">Continuar</button></div>`;
   }
   h += `<div class="routine-bar"><div class="grow"><div class="muted small">Rutina</div><div class="ex-name">${esc(r.name)}</div></div>
-    <button class="chip" data-go="#/e">✎ Editar</button></div>`;
+    <button class="chip" data-go="#/e">✎ Editar</button></div>
+    <button class="btn ghost sm" data-go="#/a" style="margin-top:10px">＋ Actividad libre (correr, pádel…)</button>`;
   h += `<h2>Semana</h2><div class="chips">` +
     weeksOf(r).map(w => `<button class="chip ${w === week ? 'on' : ''}" data-week="${w}">${w}</button>`).join('') +
     `</div><div class="phase">${esc(r.phases[week] || '')}</div><h2>¿Qué día vas a hacer?</h2>`;
@@ -369,6 +373,12 @@ function renderHistory() {
   let h = '<h2>Entrenamientos terminados</h2>';
   if (!list.length) h += '<p class="muted">Todavía no hay entrenamientos terminados.</p>';
   list.forEach(s => {
+    if (isFree(s)) {
+      h += `<button class="day" data-go="#/r/${s.id}"><div class="grow"><div class="dname">${esc(freeTitle(s))}</div>
+        <div class="dsub">${fmtDate(s.start)} · ${s.minutes} min${s.distance ? ' · ' + esc(s.distance) + ' km' : ''}${s.rpe != null ? ' · esfuerzo ' + s.rpe : ''}</div></div>
+        <span class="badge">Ver · editar</span></button>`;
+      return;
+    }
     const st = stats(s);
     h += `<button class="day" data-go="#/r/${s.id}"><div class="grow"><div class="dname">Semana ${s.week} · ${esc(s.day)}</div>
       <div class="dsub">${fmtDate(s.start)} · ${st.minutes} min · ${st.ok}/${st.total} series${st.rpe != null ? ' · RPE ' + fmtNum(st.rpe) : ''}</div></div>
@@ -441,7 +451,7 @@ $view.addEventListener('click', e => {
     return go('#/r/' + s.id);
   }
   if (t.hasAttribute('data-delsession') && s) {
-    if (!confirm(`¿Eliminar el entrenamiento de Semana ${s.week} · ${s.day} del ${fmtDate(s.start)}? No se puede deshacer (salvo que tengas un respaldo).`)) return;
+    if (!confirm(`¿Eliminar ${isFree(s) ? 'la actividad ' + freeName(s) : 'el entrenamiento de Semana ' + s.week + ' · ' + s.day} del ${fmtDate(s.start)}? No se puede deshacer (salvo que tengas un respaldo).`)) return;
     db.sessions = db.sessions.filter(x => x.id !== s.id); if (db.currentId === s.id) db.currentId = null; save();
     toast('Entrenamiento eliminado.'); return go('#/h');
   }
@@ -450,14 +460,15 @@ $view.addEventListener('click', e => {
     db.sessions = db.sessions.filter(x => x.id !== s.id); db.currentId = null; save();
     return go('#/');
   }
-  if (t.hasAttribute('data-wa') && s) return window.open('https://wa.me/?text=' + encodeURIComponent(shareText(s)), '_blank');
+  const txt = () => isFree(s) ? freeShareText(s) : shareText(s);
+  if (t.hasAttribute('data-wa') && s) return window.open('https://wa.me/?text=' + encodeURIComponent(txt()), '_blank');
   if (t.hasAttribute('data-shareos') && s) {
-    if (navigator.share) navigator.share({ text: shareText(s) }).catch(() => {});
+    if (navigator.share) navigator.share({ text: txt() }).catch(() => {});
     else toast('Tu navegador no permite compartir así; usa Copiar.');
     return;
   }
   if (t.hasAttribute('data-copy') && s) {
-    navigator.clipboard.writeText(shareText(s)).then(() => toast('Copiado'), () => toast('No se pudo copiar'));
+    navigator.clipboard.writeText(txt()).then(() => toast('Copiado'), () => toast('No se pudo copiar'));
     return;
   }
   if (t.hasAttribute('data-export')) return exportBackup();

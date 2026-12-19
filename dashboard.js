@@ -62,16 +62,18 @@ function sessionsBetween(s, e) { return db.sessions.filter(x => x.end && x.start
 function dayComparison(cur) {
   const today = sessionsBetween(cur.s, cur.e);
   if (!today.length) return null;
-  const ref = today[today.length - 1];
-  const prev = db.sessions.filter(x => x.end && x.start < cur.s && x.day === ref.day && (x.routineId || 'coach-4s') === (ref.routineId || 'coach-4s'))
+  const ref = today.filter(x => !isFree(x)).pop();
+  if (!ref) return null;
+  const prev = db.sessions.filter(x => x.end && !isFree(x) && x.start < cur.s && x.day === ref.day && (x.routineId || 'coach-4s') === (ref.routineId || 'coach-4s'))
     .sort((a, b) => b.start - a.start)[0];
   return prev ? { list: [prev], label: `${ref.day} anterior (${fmtShort(prev.start)})` } : null;
 }
 
 function metrics(list) {
-  const m = { count: list.length, planned: 0, ok: 0, failed: 0, volume: 0, repsDone: 0, repsTarget: 0, rpeSum: 0, rpeN: 0, minutes: 0 };
+  const m = { count: list.filter(s => !isFree(s)).length, free: 0, freeMin: 0, planned: 0, ok: 0, failed: 0, volume: 0, repsDone: 0, repsTarget: 0, rpeSum: 0, rpeN: 0, minutes: 0 };
   list.forEach(s => {
     m.minutes += Math.round((s.end - s.start) / 60000);
+    if (isFree(s)) { m.free++; m.freeMin += s.minutes || 0; if (s.rpe != null) { m.rpeSum += s.rpe; m.rpeN++; } return; }
     s.items.forEach(it => {
       const nPlan = it.nSets ?? it.sets.length;
       m.planned += nPlan;
@@ -174,6 +176,7 @@ function renderDashboard() {
   setHeader('Mi evolución', true);
   const cur = periodRange(st);
   const list = sessionsBetween(cur.s, cur.e);
+  const routineList = list.filter(x => !isFree(x));
   let cmp;
   if (st.mode === 'day') cmp = dayComparison(cur);
   else { const p = previousRange(st, cur); cmp = { list: sessionsBetween(p.s, p.e), label: p.label }; }
@@ -203,16 +206,18 @@ function renderDashboard() {
   // 1. Números principales
   const cmpLabel = cmp ? `vs ${cmp.label}` : 'sin periodo para comparar';
   h += `<h2>Resumen</h2><div class="muted small" style="margin:-6px 0 10px">${esc(cmpLabel)}</div><div class="stat-grid two">
-    <div class="stat"><div class="v">${m.count}</div><div class="k">entrenamientos</div>${deltaHtml(m.count, pm && pm.count)}</div>
+    <div class="stat"><div class="v">${m.count}</div><div class="k">entrenamientos de rutina</div>${deltaHtml(m.count, pm && pm.count)}</div>
     <div class="stat"><div class="v">${m.compliance != null ? Math.round(m.compliance * 100) + '%' : '–'}</div><div class="k">cumplimiento del plan</div>
       ${deltaHtml(m.compliance != null ? m.compliance * 100 : null, pm && pm.compliance != null ? pm.compliance * 100 : null, v => Math.round(v) + ' pts')}</div>
     <div class="stat"><div class="v">${fmtNum(Math.round(m.volume))}</div><div class="k">kg de volumen</div>${deltaHtml(m.volume, pm && pm.count ? pm.volume : null, v => fmtNum(Math.round(v)) + ' kg')}</div>
     <div class="stat"><div class="v">${m.rpe != null ? fmtNum(m.rpe) : '–'}</div><div class="k">esfuerzo medio (RPE)</div>${deltaHtml(m.rpe, pm && pm.rpe, v => fmtNum(v), true)}</div>
-  </div>`;
+  </div>
+  <div class="stat free-stat"><div class="grow"><div class="k">Actividad libre (correr, pádel…)</div>
+    <div class="v">${m.free} ${m.free === 1 ? 'sesión' : 'sesiones'} · ${m.freeMin} min</div></div>${deltaHtml(m.freeMin, pm && pm.freeMin, v => Math.round(v) + ' min')}</div>`;
 
   // 2. Plan vs real
   h += `<h2>Plan vs real</h2><div class="card">`;
-  if (!list.length) h += '<p class="muted" style="margin:0">No hay entrenamientos en este periodo.</p>';
+  if (!routineList.length) h += '<p class="muted" style="margin:0">No hay entrenamientos de rutina en este periodo.</p>';
   else {
     const bar = (label, done, plan, unit) => {
       const pct = plan ? Math.min(100, done / plan * 100) : 0;

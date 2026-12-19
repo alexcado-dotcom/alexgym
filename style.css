@@ -208,3 +208,5 @@ details.tbl table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 details.tbl th, details.tbl td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 details.tbl th { color: var(--muted); font-weight: 600; }
 details.more summary { font-weight: 600; padding: 12px 0; }
+.free-stat { display: flex; align-items: center; gap: 10px; text-align: left; margin-top: 8px; }
+.free-stat .grow { flex: 1; } .free-stat .v { font-size: 18px; margin-top: 2px; }

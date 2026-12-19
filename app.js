@@ -1,6 +1,6 @@
 // AlexGym · Etapa 1. Todo se guarda en el celular (localStorage), nada sale de él
 // salvo lo que tú decidas compartir.
-const APP_VERSION = 6;
+const APP_VERSION = 7;
 const KEY = 'alexgym.v1';
 const PREF = 'alexgym.prefs';
 const db = load();

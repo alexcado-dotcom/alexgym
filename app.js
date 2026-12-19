@@ -1,5 +1,6 @@
 // AlexGym · Etapa 1. Todo se guarda en el celular (localStorage), nada sale de él
 // salvo lo que tú decidas compartir.
+const APP_VERSION = 5;
 const KEY = 'alexgym.v1';
 const PREF = 'alexgym.prefs';
 const db = load();
@@ -192,7 +193,7 @@ function renderHome() {
       <div class="dsub">${items.length} ejercicios · ${esc(groups)}</div></div>${badge}</button>`;
   }
   h += `<h2>Indicaciones del coach</h2><div class="card small muted">${GENERAL_NOTES.map(esc).join('<br>')}</div>`;
-  h += `<div class="bottom"><div><button class="btn ghost" data-go="#/h">Historial y respaldo</button></div></div>`;
+  h += `<div class="bottom"><div><button class="btn ghost" data-go="#/h">Historial (ver, editar o eliminar)</button></div></div>`;
   $view.innerHTML = h;
 }
 
@@ -337,6 +338,7 @@ function renderSummary(s) {
       <div class="stat"><div class="v">${st.ok}/${st.total}</div><div class="k">series hechas</div></div>
       <div class="stat"><div class="v">${st.rpe != null ? fmtNum(st.rpe) : '–'}</div><div class="k">RPE medio</div></div>
     </div>
+    ${s.end ? `<div class="row-btns" style="margin-top:10px"><button class="btn ghost sm" data-go="#/s/${s.id}">✎ Editar</button><button class="btn ghost sm danger" data-delsession>🗑 Eliminar</button></div>` : ''}
     <h2>Nota para tu coach</h2>
     <textarea id="note" placeholder="Ej. Me dolió un poco el hombro en press militar…">${esc(s.note)}</textarea>
     <h2>Para la próxima vez</h2><div class="card">`;
@@ -349,7 +351,6 @@ function renderSummary(s) {
   });
   h += `</div><h2>Mensaje que se enviará</h2><pre class="share" id="preview">${esc(shareText(s))}</pre>
     <div class="row-btns" style="margin-top:12px"><button class="btn ghost" data-copy>Copiar</button><button class="btn ghost" data-shareos>Otras apps</button></div>
-    ${s.end ? `<h2>Corregir</h2><div class="row-btns"><button class="btn ghost" data-go="#/s/${s.id}">✎ Editar registros</button><button class="btn ghost danger" data-delsession>Eliminar</button></div>` : ''}
     <div class="bottom"><div><button class="btn wa" data-wa>Compartir por WhatsApp</button></div></div>`;
   $view.innerHTML = h;
   $view.dataset.sid = s.id;
@@ -369,11 +370,13 @@ function renderHistory() {
     const st = stats(s);
     h += `<button class="day" data-go="#/r/${s.id}"><div class="grow"><div class="dname">Semana ${s.week} · ${esc(s.day)}</div>
       <div class="dsub">${fmtDate(s.start)} · ${st.minutes} min · ${st.ok}/${st.total} series${st.rpe != null ? ' · RPE ' + fmtNum(st.rpe) : ''}</div></div>
-      <span class="badge">Ver</span></button>`;
+      <span class="badge">Ver · editar</span></button>`;
   });
+  h += `<p class="muted small">Toca un entrenamiento para verlo, editarlo o eliminarlo.</p>`;
   h += `<h2>Respaldo</h2><p class="muted small">Tus datos viven solo en este celular. Descarga un respaldo de vez en cuando para no perderlos si borras el navegador o cambias de teléfono.</p>
     <div class="row-btns"><button class="btn ghost" data-export>Descargar respaldo</button>
-    <label class="btn ghost" style="text-align:center">Restaurar<input type="file" accept="application/json" data-import hidden></label></div>`;
+    <label class="btn ghost" style="text-align:center">Restaurar<input type="file" accept="application/json" data-import hidden></label></div>
+    <p class="muted small" style="text-align:center;margin-top:24px">Versión ${APP_VERSION}</p>`;
   $view.innerHTML = h;
 }
 
@@ -477,5 +480,13 @@ function openLightbox(it) {
 }
 $lightbox.addEventListener('click', () => { clearInterval(lbTimer); $lightbox.hidden = true; });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  // Cuando llega una versión nueva, recarga una vez para mostrarla.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController && !reloaded) { reloaded = true; location.reload(); }
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+}
 render();

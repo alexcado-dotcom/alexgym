@@ -1,6 +1,6 @@
 // AlexGym · Etapa 1. Todo se guarda en el celular (localStorage), nada sale de él
 // salvo lo que tú decidas compartir.
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const KEY = 'alexgym.v1';
 const PREF = 'alexgym.prefs';
 const db = load();
@@ -146,6 +146,7 @@ function render() {
   if (r === 'r' && byId(id)) return renderSummary(byId(id));
   if (r === 'h') return renderHistory();
   if (r === 'e') return renderEditor();
+  if (r === 'd') return renderDashboard();
   renderHome();
 }
 
@@ -193,7 +194,7 @@ function renderHome() {
       <div class="dsub">${items.length} ejercicios · ${esc(groups)}</div></div>${badge}</button>`;
   }
   h += `<h2>Indicaciones del coach</h2><div class="card small muted">${GENERAL_NOTES.map(esc).join('<br>')}</div>`;
-  h += `<div class="bottom"><div><button class="btn ghost" data-go="#/h">Historial (ver, editar o eliminar)</button></div></div>`;
+  h += `<div class="bottom"><div class="row-btns"><button class="btn primary" data-go="#/d">Mi evolución</button><button class="btn ghost" data-go="#/h">Historial</button></div></div>`;
   $view.innerHTML = h;
 }
 

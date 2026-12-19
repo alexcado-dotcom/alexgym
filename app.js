@@ -224,6 +224,12 @@ function renderSession(s) {
   const live = !s.end;
   setHeader(`S${s.week} · ${s.day}`, true, live ? s.start : null);
   let h = `<div class="phase" style="margin-top:0">${esc(s.phase ?? PHASES[s.week] ?? '')}</div>`;
+  if (!live) {
+    const d = new Date(s.start); const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    h += `<div class="card"><div class="ex-name" style="font-size:15px">✎ Editando un entrenamiento guardado</div>
+      <div class="muted small">Los cambios se guardan solos. Puedes corregir pesos, repeticiones, series marcadas, esfuerzo y la fecha.</div>
+      <label class="lbl-sm">Fecha</label><input class="inp" type="date" data-sdate value="${iso}"></div>`;
+  }
   let lastBlock = -1;
   s.items.forEach((it, i) => {
     if (it.block !== lastBlock) {
@@ -239,7 +245,8 @@ function renderSession(s) {
     h += `<button class="add-set" data-discard style="display:block;margin:20px auto">Descartar este entrenamiento</button>`;
     h += `<div class="bottom"><div><button class="btn primary" data-finish>Terminar entrenamiento</button></div></div>`;
   } else {
-    h += `<div class="bottom"><div><button class="btn ghost" data-go="#/r/${s.id}">Ver resumen</button></div></div>`;
+    h += `<button class="add-set danger" data-delsession style="display:block;margin:20px auto">Eliminar este entrenamiento</button>`;
+    h += `<div class="bottom"><div><button class="btn primary" data-go="#/r/${s.id}">Guardar y ver resumen</button></div></div>`;
   }
   $view.innerHTML = h;
   $view.dataset.sid = s.id;
@@ -342,6 +349,7 @@ function renderSummary(s) {
   });
   h += `</div><h2>Mensaje que se enviará</h2><pre class="share" id="preview">${esc(shareText(s))}</pre>
     <div class="row-btns" style="margin-top:12px"><button class="btn ghost" data-copy>Copiar</button><button class="btn ghost" data-shareos>Otras apps</button></div>
+    ${s.end ? `<h2>Corregir</h2><div class="row-btns"><button class="btn ghost" data-go="#/s/${s.id}">✎ Editar registros</button><button class="btn ghost danger" data-delsession>Eliminar</button></div>` : ''}
     <div class="bottom"><div><button class="btn wa" data-wa>Compartir por WhatsApp</button></div></div>`;
   $view.innerHTML = h;
   $view.dataset.sid = s.id;
@@ -420,6 +428,11 @@ $view.addEventListener('click', e => {
     s.end = Date.now(); db.currentId = null; save();
     return go('#/r/' + s.id);
   }
+  if (t.hasAttribute('data-delsession') && s) {
+    if (!confirm(`¿Eliminar el entrenamiento de Semana ${s.week} · ${s.day} del ${fmtDate(s.start)}? No se puede deshacer (salvo que tengas un respaldo).`)) return;
+    db.sessions = db.sessions.filter(x => x.id !== s.id); if (db.currentId === s.id) db.currentId = null; save();
+    toast('Entrenamiento eliminado.'); return go('#/h');
+  }
   if (t.hasAttribute('data-discard') && s) {
     if (!confirm('¿Descartar este entrenamiento? Se borrará lo que capturaste hoy en esta sesión.')) return;
     db.sessions = db.sessions.filter(x => x.id !== s.id); db.currentId = null; save();
@@ -439,6 +452,13 @@ $view.addEventListener('click', e => {
 });
 $view.addEventListener('input', e => {
   const el = e.target;
+  if (el.dataset.sdate !== undefined && el.value) {
+    const s = byId($view.dataset.sid); if (!s) return;
+    const [y, m, d] = el.value.split('-').map(Number); const old = new Date(s.start);
+    const dur = (s.end || s.start) - s.start;
+    s.start = new Date(y, m - 1, d, old.getHours(), old.getMinutes()).getTime(); if (s.end) s.end = s.start + dur;
+    return save();
+  }
   if (!el.dataset.k) return;
   const s = byId($view.dataset.sid); if (!s) return;
   s.items[+el.dataset.i].sets[+el.dataset.s][el.dataset.k] = el.value.trim();
